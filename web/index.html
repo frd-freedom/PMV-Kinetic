@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PMV Kinetic Studio: Editor Lirik, Gambar & Ekspor 60 FPS</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0B0F17;
+      --card: #131926;
+      --border: #263145;
+      --foreground: #F1F5F9;
+      --muted-foreground: #94A3B8;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #F8FAFC;
+        --card: #FFFFFF;
+        --border: #E2E8F0;
+        --foreground: #0F172A;
+        --muted-foreground: #475569;
+      }
+    }
+    /* Base interactive affordances (R-32, R-39) */
+    button, a[href], select, summary, label[for], input[type="checkbox"], input[type="radio"], input[type="range"] {
+      cursor: pointer;
+    }
+    button:disabled, input:disabled, select:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+    :focus-visible {
+      outline: 2px solid #14B8A6;
+      outline-offset: 2px;
+    }
+    .studio-accent-bg {
+      background-color: #14B8A6;
+      color: #042F2E;
+    }
+    .studio-accent-bg:hover:not(:disabled) {
+      background-color: #0D9488;
+      color: #FFFFFF;
+    }
+    .studio-accent-border {
+      border-color: #14B8A6;
+    }
+    .studio-accent-text {
+      color: #14B8A6;
+    }
+    /* Custom thin scrollbars for lyric list */
+    .studio-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 3px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="border-b border-[var(--border)] bg-[var(--card)] px-4 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-md studio-accent-bg flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">
+          PK
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">PMV Kinetic Studio</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Editor lirik, foto custom, sinkronisasi beat otomatis, dan ekspor 60 FPS</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnLoadDemo"
+          type="button"
+          class="px-3 py-2 min-h-[44px] text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[#14B8A6] transition-colors"
+        >
+          Muat Beat Demo (92 BPM)
+        </button>
+        <button
+          id="btnExportJson"
+          type="button"
+          class="px-3 py-2 min-h-[44px] text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[#14B8A6] transition-colors"
+        >
+          Simpan Proyek JSON
+        </button>
+        <button
+          id="btnExport60"
+          type="button"
+          class="px-4 py-2 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg transition-colors"
+        >
+          Ekspor Video 60 FPS
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Status / Error Banner (R-27) -->
+  <div id="statusBanner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3" role="status" aria-live="polite">
+    <div id="statusBannerInner" class="rounded-md border px-4 py-2.5 text-xs flex items-center justify-between gap-3">
+      <span id="statusBannerText"></span>
+      <button id="btnCloseBanner" type="button" aria-label="Tutup notifikasi" class="text-xs font-bold px-2 py-1 rounded hover:opacity-80">Tutup</button>
+    </div>
+  </div>
+
+  <!-- Main Studio Workbench -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-5 items-start">
+
+    <!-- LEFT COLUMN: Live 9:16 Stage Preview & Playback Controls (Single Focal Point) -->
+    <section aria-label="Preview Video" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3 lg:sticky lg:top-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-bold">Preview 9:16</h2>
+          <span id="liveFpsTag" class="text-xs font-mono tabular-nums px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">60 FPS</span>
+        </div>
+        <span id="timecodeDisplay" class="text-xs font-mono tabular-nums text-[var(--foreground)]">00:00.00 / 00:30.00</span>
+      </div>
+
+      <!-- 9:16 Canvas Container -->
+      <div class="w-full max-w-[340px] mx-auto relative rounded-md overflow-hidden border border-[var(--border)] bg-black" style="aspect-ratio: 9 / 16;">
+        <canvas
+          id="stageCanvas"
+          width="1080"
+          height="1920"
+          class="w-full h-full block"
+          aria-label="Kanvas preview animasi kinetic typography 9 banding 16"
+        ></canvas>
+
+        <!-- Export Overlay Progress (Loading State R-27) -->
+        <div id="exportOverlay" class="hidden absolute inset-0 bg-black/80 flex flex-col items-center justify-center p-5 text-center text-white space-y-3">
+          <div class="text-sm font-bold">Merekam Video 60 FPS</div>
+          <div id="exportProgressText" class="text-xs font-mono tabular-nums text-teal-300">0% (0 / 0 frame)</div>
+          <div class="w-full max-w-[240px] h-2 bg-white/20 rounded-full overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-[#14B8A6] transition-all" style="width: 0%"></div>
+          </div>
+          <p class="text-xs text-white/75">Biarkan tab ini tetap aktif agar frame rate tetap stabil di 60 FPS.</p>
+          <button
+            id="btnCancelExport"
+            type="button"
+            class="px-3 py-2 min-h-[44px] text-xs font-semibold rounded border border-white/40 text-white hover:bg-white/10"
+          >
+            Batalkan Ekspor
+          </button>
+        </div>
+      </div>
+
+      <!-- Transport Controls -->
+      <div class="flex items-center gap-2">
+        <button
+          id="btnPlayPause"
+          type="button"
+          class="flex-1 px-4 py-2.5 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg transition-colors"
+        >
+          Putar Preview
+        </button>
+        <button
+          id="btnRestart"
+          type="button"
+          class="px-3 py-2.5 min-h-[44px] text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[#14B8A6]"
+          aria-label="Ulangi dari awal"
+        >
+          Ulang
+        </button>
+      </div>
+
+      <!-- Interactive Beat Waveform Scrubber -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>Timeline & Penanda Beat</span>
+          <span id="bpmReadout" class="font-mono tabular-nums text-[var(--foreground)]">92.0 BPM (46 beat)</span>
+        </div>
+        <div class="w-full rounded border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+          <canvas
+            id="timelineCanvas"
+            width="640"
+            height="72"
+            class="w-full h-[72px] block cursor-pointer"
+            aria-label="Timeline gelombang audio dan titik beat, klik untuk menggeser posisi waktu"
+          ></canvas>
+        </div>
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>Klik/geser timeline untuk scrub</span>
+          <button id="btnSnapInfo" type="button" class="underline hover:text-[var(--foreground)] text-xs">
+            Sinkronkan Lirik ke Beat
+          </button>
+        </div>
+      </div>
+
+      <!-- Download Output Box (Shown after 60fps export succeeds) -->
+      <div id="exportResultBox" class="hidden rounded-md border studio-accent-border bg-[var(--background)] p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold">Video 60 FPS Siap Diunduh</span>
+          <span id="exportFileMeta" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+        </div>
+        <a
+          id="downloadVideoLink"
+          href="#"
+          download="PMV_Kinetic_60fps.webm"
+          class="block w-full text-center px-3 py-2.5 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg"
+        >
+          Unduh Hasil Video 60 FPS
+        </a>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Modular Studio Controls (Tabs) -->
+    <section aria-label="Panel Editor" class="bg-[var(--card)] border border-[var(--border)] rounded-lg overflow-hidden min-w-0">
+      <!-- Tab Strip (Scrollable on mobile R-03) -->
+      <div role="tablist" aria-label="Kategori Pengaturan Studio" class="flex border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+        <button role="tab" aria-selected="true" data-tab="audio" class="tab-btn px-4 py-3 min-h-[44px] text-xs font-bold border-b-2 studio-accent-border text-[var(--foreground)]">
+          1. Musik & Beat
+        </button>
+        <button role="tab" aria-selected="false" data-tab="lyrics" class="tab-btn px-4 py-3 min-h-[44px] text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          2. Editor Lirik
+        </button>
+        <button role="tab" aria-selected="false" data-tab="photos" class="tab-btn px-4 py-3 min-h-[44px] text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          3. Custom Gambar
+        </button>
+        <button role="tab" aria-selected="false" data-tab="style" class="tab-btn px-4 py-3 min-h-[44px] text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          4. Gaya & Ekspor 60fps
+        </button>
+      </div>
+
+      <!-- TAB 1: MUSIK & BEAT -->
+      <div id="tab-audio" role="tabpanel" class="p-4 sm:p-5 space-y-5">
+        <div class="space-y-2">
+          <h3 class="text-sm font-bold">Sumber Audio / Video Lagu</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Unggah file MP3, WAV, M4A, atau MP4. Mesin DSP browser akan mendeteksi BPM, titik beat, downbeat, dan energi bass secara otomatis.
+          </p>
+          <label
+            for="audioFileInput"
+            class="flex flex-col items-center justify-center gap-2 p-5 rounded-md border-2 border-dashed border-[var(--border)] hover:border-[#14B8A6] bg-[var(--background)] text-center transition-colors"
+          >
+            <span class="text-xs font-bold">Pilih File Musik atau Video MP4</span>
+            <span id="audioFileName" class="text-xs text-[var(--muted-foreground)]">Belum ada file diunggah (menggunakan Beat Demo 92 BPM)</span>
+            <input id="audioFileInput" type="file" accept="audio/*,video/mp4,video/webm" class="sr-only" />
+          </label>
+        </div>
+
+        <!-- Beat Detection Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border)]">
+          <div class="space-y-1.5">
+            <label for="beatSensitivity" class="flex justify-between text-xs font-semibold">
+              <span>Sensitivitas Deteksi Beat</span>
+              <span id="beatSensVal" class="font-mono">1.35x</span>
+            </label>
+            <input id="beatSensitivity" type="range" min="1.05" max="1.90" step="0.05" value="1.35" class="w-full accent-[#14B8A6]" />
+            <p class="text-xs text-[var(--muted-foreground)]">Nilai lebih kecil menangkap lebih banyak beat halus.</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="beatOffsetMs" class="flex justify-between text-xs font-semibold">
+              <span>Kalibrasi Offset Beat</span>
+              <span id="beatOffsetVal" class="font-mono">0 ms</span>
+            </label>
+            <input id="beatOffsetMs" type="range" min="-250" max="250" step="10" value="0" class="w-full accent-[#14B8A6]" />
+            <p class="text-xs text-[var(--muted-foreground)]">Geser maju/mundur jika animasi terasa sedikit cepat atau lambat.</p>
+          </div>
+        </div>
+
+        <!-- Live Beat Analysis Summary (Real Computed Data Only R-17) -->
+        <div class="grid grid-cols-3 gap-3 pt-2 border-t border-[var(--border)]">
+          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">BPM Terdeteksi</div>
+            <div id="statBpm" class="text-base font-bold font-mono tabular-nums mt-0.5">92.0</div>
+          </div>
+          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Total Beat</div>
+            <div id="statBeats" class="text-base font-bold font-mono tabular-nums mt-0.5">46</div>
+          </div>
+          <div class="p-3 rounded-md bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Durasi</div>
+            <div id="statDuration" class="text-base font-bold font-mono tabular-nums mt-0.5">30.0s</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            id="btnReanalyzeBeat"
+            type="button"
+            class="px-3.5 py-2 min-h-[44px] text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[#14B8A6]"
+          >
+            Analisis Ulang Beat
+          </button>
+          <button
+            id="btnAutoSyncFromAudio"
+            type="button"
+            class="px-3.5 py-2 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg"
+          >
+            Otomatis Sinkronkan Lirik ke Beat
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: EDITOR LIRIK -->
+      <div id="tab-lyrics" role="tabpanel" class="hidden p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold">Editor Lirik Tersinkron Beat</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Ubah teks, waktu mulai/selesai, dan gaya animasi tiap baris.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="btnAddLyric"
+              type="button"
+              class="px-3 py-2 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg"
+            >
+              + Tambah Baris
+            </button>
+            <button
+              id="btnAutoSyncBeats"
+              type="button"
+              class="px-3 py-2 min-h-[44px] text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[#14B8A6]"
+            >
+              Auto-Sinkron Beat
+            </button>
+          </div>
+        </div>
+
+        <!-- Bulk Paste Lyrics -->
+        <details class="rounded-md border border-[var(--border)] bg-[var(--background)]">
+          <summary class="px-3.5 py-2.5 text-xs font-semibold select-none">
+            Tempel Lirik Massal (1 baris = 1 adegan teks, otomatis dipetakan ke beat)
+          </summary>
+          <div class="p-3.5 pt-1 space-y-2.5 border-t border-[var(--border)]">
+            <label for="bulkLyricsInput" class="block text-xs text-[var(--muted-foreground)]">
+              Masukkan lirik lagu (bisa format biasa atau format timestamp <code>[00:12.50] Teks</code>):
+            </label>
+            <textarea
+              id="bulkLyricsInput"
+              rows="4"
+              placeholder="Contoh:&#10;Shawty's like a melody&#10;In my head&#10;That I can't keep out"
+              class="w-full p-2.5 text-xs rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]"
+            ></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs flex items-center gap-2">
+                <span>Jarak per baris:</span>
+                <select id="bulkBeatStep" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs">
+                  <option value="1">1 Beat</option>
+                  <option value="2" selected>2 Beat</option>
+                  <option value="4">4 Beat (1 Bar)</option>
+                </select>
+              </label>
+              <button
+                id="btnApplyBulkLyrics"
+                type="button"
+                class="px-3.5 py-2 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg"
+              >
+                Terapkan & Sinkronkan
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Lyric List -->
+        <div id="lyricsList" class="space-y-2.5 max-h-[460px] overflow-y-auto studio-scroll pr-1"></div>
+      </div>
+
+      <!-- TAB 3: CUSTOM GAMBAR -->
+      <div id="tab-photos" role="tabpanel" class="hidden p-4 sm:p-5 space-y-4">
+        <div class="space-y-2">
+          <h3 class="text-sm font-bold">Custom Foto & Polaroid 3D</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Unggah beberapa foto kamu (JPG, PNG, WebP). Foto akan otomatis berganti mengikuti downbeat di galeri Polaroid, Midnight Drop, dan Grid Perspektif.
+          </p>
+          <label
+            for="photoFileInput"
+            class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-md border-2 border-dashed border-[var(--border)] hover:border-[#14B8A6] bg-[var(--background)] text-center transition-colors"
+          >
+            <span class="text-xs font-bold">+ Unggah Gambar Custom (Bisa Pilih Banyak)</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Disarankan rasio potret atau kotak agar pas di bingkai Polaroid</span>
+            <input id="photoFileInput" type="file" accept="image/*" multiple class="sr-only" />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <span id="photoCountLabel" class="font-semibold">0 foto custom diunggah</span>
+          <button
+            id="btnClearPhotos"
+            type="button"
+            class="text-xs underline text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          >
+            Hapus Semua Foto
+          </button>
+        </div>
+
+        <!-- Empty State (R-27) -->
+        <div id="photosEmptyState" class="p-5 rounded-md border border-[var(--border)] bg-[var(--background)] text-center space-y-1.5">
+          <div class="text-xs font-bold">Belum Ada Foto Custom</div>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Saat ini preview menampilkan kartu Polaroid placeholder bernomor. Unggah fotomu di atas untuk langsung mengganti semua bingkai Polaroid.
+          </p>
+        </div>
+
+        <!-- Photo Cards Grid -->
+        <div id="photosList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto studio-scroll pr-1"></div>
+      </div>
+
+      <!-- TAB 4: GAYA & EKSPOR 60 FPS -->
+      <div id="tab-style" role="tabpanel" class="hidden p-4 sm:p-5 space-y-5">
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold">Tema Visual & Koreografi</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="themeSelector">
+            <button type="button" data-theme="replay" class="theme-card p-3 rounded-md border-2 studio-accent-border bg-[var(--background)] text-left space-y-1">
+              <div class="text-xs font-bold">Replay Studio</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Putih, Turkois & Malam Bokeh</div>
+            </button>
+            <button type="button" data-theme="cinema" class="theme-card p-3 rounded-md border border-[var(--border)] bg-[var(--background)] text-left space-y-1">
+              <div class="text-xs font-bold">Midnight Cinema</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Gelap, Emas & Sinar Biru</div>
+            </button>
+            <button type="button" data-theme="editorial" class="theme-card p-3 rounded-md border border-[var(--border)] bg-[var(--background)] text-left space-y-1">
+              <div class="text-xs font-bold">Swiss Editorial</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Kertas Hangat & Merah Tegas</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[var(--border)]">
+          <div class="space-y-1.5">
+            <label for="outroTitleInput" class="block text-xs font-semibold">Judul Outro</label>
+            <input
+              id="outroTitleInput"
+              type="text"
+              value="REPLAY"
+              class="w-full px-3 py-2 text-xs rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <label for="outroSubInput" class="block text-xs font-semibold">Subjudul Outro</label>
+            <input
+              id="outroSubInput"
+              type="text"
+              value="NOW SHOWING"
+              class="w-full px-3 py-2 text-xs rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-2.5 pt-3 border-t border-[var(--border)]">
+          <label class="flex items-center gap-2.5 text-xs font-semibold">
+            <input id="chkBeatPulse" type="checkbox" checked class="w-4 h-4 accent-[#14B8A6]" />
+            <span>Aktifkan denyut kamera & skala halus mengikuti beat musik</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs font-semibold">
+            <input id="chkShowNotes" type="checkbox" checked class="w-4 h-4 accent-[#14B8A6]" />
+            <span>Tampilkan animasi not musik & bokeh partikel</span>
+          </label>
+        </div>
+
+        <!-- Export 60fps Settings -->
+        <div class="p-4 rounded-md border border-[var(--border)] bg-[var(--background)] space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold">Pengaturan Ekspor Video 60 FPS</h4>
+            <span class="text-xs font-mono text-[var(--muted-foreground)]">1080 x 1920</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="exportQuality" class="block text-xs text-[var(--muted-foreground)]">Resolusi & Bitrate</label>
+              <select id="exportQuality" class="w-full px-2.5 py-2 text-xs rounded border border-[var(--border)] bg-[var(--card)]">
+                <option value="1080" selected>Full HD 1080x1920 @ 60 FPS (12 Mbps)</option>
+                <option value="720">HD 720x1280 @ 60 FPS (8 Mbps, Lebih Cepat)</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="exportDurationInput" class="block text-xs text-[var(--muted-foreground)]">Durasi Ekspor (detik)</label>
+              <input
+                id="exportDurationInput"
+                type="number"
+                min="3"
+                max="180"
+                step="0.5"
+                value="30"
+                class="w-full px-2.5 py-2 text-xs font-mono rounded border border-[var(--border)] bg-[var(--card)]"
+              />
+            </div>
+          </div>
+
+          <button
+            id="btnExport60Panel"
+            type="button"
+            class="w-full px-4 py-3 min-h-[44px] text-xs font-bold rounded-md studio-accent-bg transition-colors"
+          >
+            Mulai Ekspor Video 60 FPS Sekarang
+          </button>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Ekspor menggunakan Canvas 60 FPS + Web Audio MediaRecorder langsung di browser tanpa server eksternal.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. STATE & DEFAULT DATA (Real Replay Lyrics + Computed Beat Grid)
+      // =========================================================================
+      const THEMES = {
+        replay: {
+          studioBg: '#F7F9FB',
+          studioEdge: '#DDE3EC',
+          ink: '#0F172A',
+          accent: '#14B8A6',
+          accentBright: '#38D6C7',
+          midnight: '#0B0E1A',
+          warm: '#FBBF24',
+          white: '#FFFFFF',
+        },
+        cinema: {
+          studioBg: '#111524',
+          studioEdge: '#070912',
+          ink: '#F8FAFC',
+          accent: '#38BDF8',
+          accentBright: '#7DD3FC',
+          midnight: '#05070E',
+          warm: '#F59E0B',
+          white: '#FFFFFF',
+        },
+        editorial: {
+          studioBg: '#F6F3EC',
+          studioEdge: '#E5DEC9',
+          ink: '#18181B',
+          accent: '#DC2626',
+          accentBright: '#EF4444',
+          midnight: '#141218',
+          warm: '#F59E0B',
+          white: '#FFFFFF',
+        },
+      };
+
+      const DEFAULT_LYRICS = [
+        { id: 1, start: 0.4, end: 1.3, text: 'That girl', anim: 'charWave', accent: true },
+        { id: 2, start: 1.35, end: 2.2, text: 'is a gun', anim: 'flip3D', accent: false },
+        { id: 3, start: 2.2, end: 3.3, text: 'to my holster', anim: 'inkHighlight', accent: true },
+        { id: 4, start: 3.4, end: 4.3, text: "She's runnin'", anim: 'focusDrift', accent: false },
+        { id: 5, start: 4.3, end: 5.9, text: 'through my mind all day', anim: 'charWave', accent: true },
+        { id: 6, start: 6.06, end: 6.9, text: "Shawty's like a", anim: 'charWave', accent: false },
+        { id: 7, start: 6.9, end: 7.8, text: 'Melody', anim: 'flip3D', accent: true },
+        { id: 8, start: 7.8, end: 9.0, text: 'In my head', anim: 'ghostConverge', accent: false },
+        { id: 9, start: 9.1, end: 11.2, text: "can't keep out, singin' like", anim: 'focusDrift', accent: false },
+        { id: 10, start: 11.38, end: 12.6, text: 'NA NA NA NA', anim: 'flip3D', accent: true },
+        { id: 11, start: 12.65, end: 13.9, text: 'EVERYDAY', anim: 'splitWipe', accent: true },
+        { id: 12, start: 13.98, end: 16.4, text: 'STUCK ON REPLAY', anim: 'inkHighlight', accent: true },
+        { id: 13, start: 16.58, end: 17.5, text: "Shawty's like a", anim: 'charWave', accent: false },
+        { id: 14, start: 17.5, end: 18.5, text: 'Melody', anim: 'flip3D', accent: true },
+        { id: 15, start: 18.5, end: 19.6, text: 'In my head', anim: 'ghostConverge', accent: false },
+        { id: 16, start: 21.87, end: 23.1, text: 'NA NA NA NA', anim: 'flip3D', accent: true },
+        { id: 17, start: 23.15, end: 24.4, text: 'EVERYDAY', anim: 'splitWipe', accent: true },
+        { id: 18, start: 24.52, end: 27.0, text: 'STUCK ON REPLAY', anim: 'inkHighlight', accent: true },
+      ];
+
+      let nextLyricId = 100;
+      let nextPhotoId = 1;
+
+      const state = {
+        theme: 'replay',
+        outroTitle: 'REPLAY',
+        outroSub: 'NOW SHOWING',
+        beatPulse: true,
+        showNotes: true,
+        duration: 30.0,
+        bpm: 92.0,
+        beatSensitivity: 1.35,
+        beatOffsetMs: 0,
+        beats: [],
+        downbeats: [],
+        waveform: new Float32Array(240),
+        envelopeRms: new Float32Array(1800), // 60fps * 30s
+        envelopeBass: new Float32Array(1800),
+        lyrics: DEFAULT_LYRICS.map((l) => ({ ...l })),
+        photos: [], // { id, name, img, url, caption, focus: 'center'|'top'|'bottom' }
+        audioBuffer: null,
+        audioFileName: '',
+        isPlaying: false,
+        isExporting: false,
+        currentTime: 0,
+        lastPerfTime: 0,
+      };
+
+      // Audio Context & Playback Nodes
+      let audioCtx = null;
+      let activeSource = null;
+      let playbackStartCtxTime = 0;
+      let playbackStartOffset = 0;
+      let mediaRecorder = null;
+      let exportCancelled = false;
+
+      // =========================================================================
+      // 2. DOM ELEMENTS
+      // =========================================================================
+      const stageCanvas = document.getElementById('stageCanvas');
+      const ctx = stageCanvas.getContext('2d');
+      const timelineCanvas = document.getElementById('timelineCanvas');
+      const tlCtx = timelineCanvas.getContext('2d');
+
+      const timecodeDisplay = document.getElementById('timecodeDisplay');
+      const bpmReadout = document.getElementById('bpmReadout');
+      const statBpm = document.getElementById('statBpm');
+      const statBeats = document.getElementById('statBeats');
+      const statDuration = document.getElementById('statDuration');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnLoadDemo = document.getElementById('btnLoadDemo');
+      const btnExport60 = document.getElementById('btnExport60');
+      const btnExport60Panel = document.getElementById('btnExport60Panel');
+      const btnExportJson = document.getElementById('btnExportJson');
+      const btnCancelExport = document.getElementById('btnCancelExport');
+      const exportOverlay = document.getElementById('exportOverlay');
+      const exportProgressText = document.getElementById('exportProgressText');
+      const exportProgressBar = document.getElementById('exportProgressBar');
+      const exportResultBox = document.getElementById('exportResultBox');
+      const exportFileMeta = document.getElementById('exportFileMeta');
+      const downloadVideoLink = document.getElementById('downloadVideoLink');
+
+      const audioFileInput = document.getElementById('audioFileInput');
+      const audioFileName = document.getElementById('audioFileName');
+      const beatSensitivity = document.getElementById('beatSensitivity');
+      const beatSensVal = document.getElementById('beatSensVal');
+      const beatOffsetMs = document.getElementById('beatOffsetMs');
+      const beatOffsetVal = document.getElementById('beatOffsetVal');
+      const exportDurationInput = document.getElementById('exportDurationInput');
+      const exportQuality = document.getElementById('exportQuality');
+
+      const lyricsList = document.getElementById('lyricsList');
+      const photosList = document.getElementById('photosList');
+      const photosEmptyState = document.getElementById('photosEmptyState');
+      const photoCountLabel = document.getElementById('photoCountLabel');
+      const photoFileInput = document.getElementById('photoFileInput');
+
+      const statusBanner = document.getElementById('statusBanner');
+      const statusBannerInner = document.getElementById('statusBannerInner');
+      const statusBannerText = document.getElementById('statusBannerText');
+
+      function showBanner(msg, type = 'info') {
+        statusBanner.classList.remove('hidden');
+        statusBannerText.textContent = msg;
+        statusBannerInner.className = 'rounded-md border px-4 py-2.5 text-xs flex items-center justify-between gap-3 ';
+        if (type === 'error') {
+          statusBannerInner.className += 'border-red-500/50 bg-red-500/10 text-[var(--foreground)]';
+        } else if (type === 'success') {
+          statusBannerInner.className += 'border-teal-500/60 bg-teal-500/10 text-[var(--foreground)]';
+        } else {
+          statusBannerInner.className += 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]';
+        }
+      }
+      document.getElementById('btnCloseBanner').addEventListener('click', () => {
+        statusBanner.classList.add('hidden');
+      });
+
+      // =========================================================================
+      // 3. MATH & VELVET AFTER EFFECTS MOTION CURVES
+      // =========================================================================
+      function clamp(v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      }
+
+      function cubicBezier(x1, y1, x2, y2, tRaw) {
+        const t = clamp(tRaw, 0, 1);
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        const cx = 3 * x1;
+        const bx = 3 * (x2 - x1) - cx;
+        const ax = 1 - cx - bx;
+        const cy = 3 * y1;
+        const by = 3 * (y2 - y1) - cy;
+        const ay = 1 - cy - by;
+        let u = t;
+        for (let i = 0; i < 6; i++) {
+          const x = ((ax * u + bx) * u + cx) * u - t;
+          if (Math.abs(x) < 1e-5) break;
+          const d = (3 * ax * u + 2 * bx) * u + cx;
+          if (Math.abs(d) < 1e-5) break;
+          u -= x / d;
+        }
+        return ((ay * u + by) * u + cy) * u;
+      }
+
+      function silkyEase(t) {
+        return cubicBezier(0.42, 0.0, 0.14, 1.0, t);
+      }
+
+      function smoothInOut(t) {
+        return cubicBezier(0.76, 0.0, 0.16, 1.0, t);
+      }
+
+      function flowSec(t, start, dur, from, to, fn = silkyEase) {
+        if (dur <= 0) return t >= start ? to : from;
+        const p = clamp((t - start) / dur, 0, 1);
+        return from + (to - from) * fn(p);
+      }
+
+      function beatImpulseAt(t) {
+        if (!state.beats.length) return 0;
+        const offSec = state.beatOffsetMs / 1000;
+        let best = 0;
+        for (let i = 0; i < state.beats.length; i++) {
+          const dt = t - (state.beats[i] + offSec);
+          if (dt >= 0 && dt < 0.35) {
+            const val = Math.exp(-dt * 11.5);
+            if (val > best) best = val;
+          }
+        }
+        return best;
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, sec);
+        const m = Math.floor(s / 60);
+        const rem = s - m * 60;
+        return `${String(m).padStart(2, '0')}:${rem.toFixed(2).padStart(5, '0')}`;
+      }
+
+      // =========================================================================
+      // 4. REAL WEB AUDIO DSP: BEAT DETECTION & DEMO SYNTH GENERATOR
+      // =========================================================================
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      /** Synthesize a clean 92 BPM rhythmic demo track so user can test preview + 60fps export immediately */
+      function buildDemoAudioBuffer(durationSec = 30.0, bpm = 92.0) {
+        const ac = ensureAudioCtx();
+        const sr = ac.sampleRate;
+        const totalSamples = Math.floor(durationSec * sr);
+        const buf = ac.createBuffer(2, totalSamples, sr);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        const beatDur = 60 / bpm;
+        const chords = [
+          [220.0, 261.63, 329.63], // Am
+          [174.61, 220.0, 261.63], // F
+          [261.63, 329.63, 392.0], // C
+          [196.0, 246.94, 293.66], // G
+        ];
+
+        for (let i = 0; i < totalSamples; i++) {
+          const t = i / sr;
+          const beatIdx = Math.floor(t / beatDur);
+          const beatPhase = (t % beatDur) / beatDur;
+          const barIdx = Math.floor(beatIdx / 4);
+          const chord = chords[barIdx % chords.length];
+
+          // Punchy kick on every beat
+          let kick = 0;
+          if (beatPhase < 0.28) {
+            const kEnv = Math.exp(-beatPhase * 22);
+            const kFreq = 52 + 120 * Math.exp(-beatPhase * 34);
+            kick = Math.sin(2 * Math.PI * kFreq * (beatPhase * beatDur)) * kEnv * 0.52;
+          }
+
+          // Crisp snare/clap on beats 1 and 3
+          let snare = 0;
+          if ((beatIdx % 2 === 1) && beatPhase < 0.18) {
+            const sEnv = Math.exp(-beatPhase * 28);
+            const noise = Math.sin(i * 12.9898) * 43758.5453;
+            const nVal = (noise - Math.floor(noise)) * 2 - 1;
+            snare = nVal * sEnv * 0.22;
+          }
+
+          // Warm chord pad pulsing gently with beat
+          let pad = 0;
+          const sidechain = 0.45 + 0.55 * Math.min(1, beatPhase * 3.2);
+          for (let c = 0; c < chord.length; c++) {
+            pad += Math.sin(2 * Math.PI * chord[c] * t) * 0.08;
+          }
+          pad *= sidechain;
+
+          // Subtle hi-hat on 8th notes
+          const eighthPhase = ((t * 2) % beatDur) / beatDur;
+          let hat = 0;
+          if (eighthPhase < 0.06) {
+            const hEnv = Math.exp(-eighthPhase * 55);
+            hat = (Math.sin(i * 91.3) * 0.5) * hEnv * 0.08;
+          }
+
+          // Smooth fade out last 2 seconds
+          const fadeOut = t > durationSec - 2.0 ? clamp((durationSec - t) / 2.0, 0, 1) : 1;
+          const mix = (kick + snare + pad + hat) * fadeOut;
+          L[i] = clamp(mix, -0.95, 0.95);
+          R[i] = clamp(mix * 0.98 + pad * 0.04, -0.95, 0.95);
+        }
+        return buf;
+      }
+
+      /** Real client-side Energy Onset + Autocorrelation BPM Detector */
+      function analyzeAudioBuffer(buffer) {
+        const sr = buffer.sampleRate;
+        const ch0 = buffer.getChannelData(0);
+        const ch1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch0;
+        const len = buffer.length;
+        const dur = buffer.duration;
+        state.duration = dur;
+        exportDurationInput.value = Math.min(180, Math.round(dur * 2) / 2);
+
+        // 1. Compute 60 FPS RMS & low-pass Bass envelope
+        const fps = 60;
+        const totalFrames = Math.max(60, Math.ceil(dur * fps));
+        const rmsArr = new Float32Array(totalFrames);
+        const bassArr = new Float32Array(totalFrames);
+        const samplesPerFrame = Math.max(1, Math.floor(sr / fps));
+
+        let lp = 0;
+        const alpha = 0.045; // simple 1-pole low-pass for bass energy
+        let maxRms = 1e-5;
+        let maxBass = 1e-5;
+
+        for (let f = 0; f < totalFrames; f++) {
+          const start = f * samplesPerFrame;
+          const end = Math.min(len, start + samplesPerFrame);
+          let sumSq = 0;
+          let sumBass = 0;
+          const step = Math.max(1, Math.floor((end - start) / 256));
+          let count = 0;
+          for (let i = start; i < end; i += step) {
+            const s = 0.5 * (ch0[i] + ch1[i]);
+            lp = lp + alpha * (s - lp);
+            sumSq += s * s;
+            sumBass += lp * lp;
+            count++;
+          }
+          const rms = Math.sqrt(sumSq / Math.max(1, count));
+          const bass = Math.sqrt(sumBass / Math.max(1, count));
+          rmsArr[f] = rms;
+          bassArr[f] = bass;
+          if (rms > maxRms) maxRms = rms;
+          if (bass > maxBass) maxBass = bass;
+        }
+
+        for (let f = 0; f < totalFrames; f++) {
+          rmsArr[f] /= maxRms;
+          bassArr[f] /= maxBass;
+        }
+        state.envelopeRms = rmsArr;
+        state.envelopeBass = bassArr;
+
+        // 2. Waveform preview buckets (240 bars)
+        const wf = new Float32Array(240);
+        for (let b = 0; b < 240; b++) {
+          const fStart = Math.floor((b / 240) * totalFrames);
+          const fEnd = Math.max(fStart + 1, Math.floor(((b + 1) / 240) * totalFrames));
+          let peak = 0;
+          for (let f = fStart; f < fEnd && f < totalFrames; f++) {
+            if (rmsArr[f] > peak) peak = rmsArr[f];
+          }
+          wf[b] = peak;
+        }
+        state.waveform = wf;
+
+        // 3. Peak-picking onset detection on combined Bass + RMS flux
+        const onsetFlux = new Float32Array(totalFrames);
+        for (let f = 1; f < totalFrames; f++) {
+          const dBass = Math.max(0, bassArr[f] - bassArr[f - 1]);
+          const dRms = Math.max(0, rmsArr[f] - rmsArr[f - 1]);
+          onsetFlux[f] = dBass * 0.68 + dRms * 0.32;
+        }
+
+        const win = 24; // ~0.4s local average window
+        const minGapFrames = 17; // max ~210 BPM
+        const sens = state.beatSensitivity;
+        const detectedBeats = [];
+        let lastBeatF = -minGapFrames;
+
+        for (let f = 2; f < totalFrames - 2; f++) {
+          let sum = 0;
+          const w0 = Math.max(0, f - win);
+          const w1 = Math.min(totalFrames - 1, f + win);
+          for (let k = w0; k <= w1; k++) sum += onsetFlux[k];
+          const avg = sum / (w1 - w0 + 1);
+          const isLocalMax =
+            onsetFlux[f] >= onsetFlux[f - 1] &&
+            onsetFlux[f] >= onsetFlux[f + 1] &&
+            onsetFlux[f] > Math.max(0.035, avg * sens);
+
+          if (isLocalMax && f - lastBeatF >= minGapFrames) {
+            detectedBeats.push(f / fps);
+            lastBeatF = f;
+          }
+        }
+
+        // Estimate BPM from median inter-beat interval
+        let bpm = 92.0;
+        if (detectedBeats.length >= 4) {
+          const intervals = [];
+          for (let i = 1; i < detectedBeats.length; i++) {
+            const dt = detectedBeats[i] - detectedBeats[i - 1];
+            if (dt >= 0.28 && dt <= 1.2) intervals.push(dt);
+          }
+          if (intervals.length > 0) {
+            intervals.sort((a, b) => a - b);
+            const med = intervals[Math.floor(intervals.length / 2)];
+            bpm = 60 / med;
+            while (bpm < 72) bpm *= 2;
+            while (bpm > 168) bpm /= 2;
+          }
+        }
+
+        state.bpm = Math.round(bpm * 10) / 10;
+        state.beats = detectedBeats;
+        state.downbeats = detectedBeats.filter((_, idx) => idx % 4 === 0);
+
+        updateAudioStatsUI();
+        drawTimeline();
+      }
+
+      function updateAudioStatsUI() {
+        statBpm.textContent = state.bpm.toFixed(1);
+        statBeats.textContent = String(state.beats.length);
+        statDuration.textContent = `${state.duration.toFixed(1)}s`;
+        bpmReadout.textContent = `${state.bpm.toFixed(1)} BPM (${state.beats.length} beat)`;
+        timecodeDisplay.textContent = `${formatTime(state.currentTime)} / ${formatTime(state.duration)}`;
+      }
+
+      // =========================================================================
+      // 5. PLAYBACK ENGINE
+      // =========================================================================
+      function stopAudioPlayback() {
+        if (activeSource) {
+          try {
+            activeSource.onended = null;
+            activeSource.stop();
+          } catch (_) {}
+          activeSource = null;
+        }
+        state.isPlaying = false;
+        btnPlayPause.textContent = 'Putar Preview';
+      }
+
+      function startAudioPlayback(fromSec = state.currentTime) {
+        if (state.isExporting) return;
+        stopAudioPlayback();
+        const ac = ensureAudioCtx();
+        if (!state.audioBuffer) {
+          state.audioBuffer = buildDemoAudioBuffer(30.0, 92.0);
+          analyzeAudioBuffer(state.audioBuffer);
+        }
+        const startOffset = fromSec >= state.duration - 0.05 ? 0 : Math.max(0, fromSec);
+        const src = ac.createBufferSource();
+        src.buffer = state.audioBuffer;
+        src.connect(ac.destination);
+        src.onended = () => {
+          if (state.isPlaying && !state.isExporting) {
+            state.isPlaying = false;
+            state.currentTime = 0;
+            btnPlayPause.textContent = 'Putar Preview';
+            renderStage(0);
+            drawTimeline();
+          }
+        };
+        src.start(0, startOffset);
+        activeSource = src;
+        playbackStartCtxTime = ac.currentTime;
+        playbackStartOffset = startOffset;
+        state.currentTime = startOffset;
+        state.isPlaying = true;
+        btnPlayPause.textContent = 'Jeda Preview';
+      }
+
+      // =========================================================================
+      // 6. 9:16 BESPOKE KINETIC CANVAS RENDERER (60 FPS)
+      // =========================================================================
+      function drawPolaroid(c, photoObj, x, y, w, h, angleDeg, captionText, accentColor, fallbackIdx) {
+        c.save();
+        c.translate(x, y);
+        c.rotate((angleDeg * Math.PI) / 180);
+
+        // Card shadow
+        c.shadowColor = 'rgba(15, 23, 42, 0.28)';
+        c.shadowBlur = 34;
+        c.shadowOffsetY = 16;
+        c.fillStyle = '#FFFFFF';
+        c.beginPath();
+        c.roundRect(-w / 2, -h / 2, w, h, 8);
+        c.fill();
+
+        c.shadowColor = 'transparent';
+        const pad = Math.round(w * 0.05);
+        const botPad = Math.round(w * 0.18);
+        const imgW = w - pad * 2;
+        const imgH = h - pad - botPad;
+        const imgX = -w / 2 + pad;
+        const imgY = -h / 2 + pad;
+
+        // Clip photo area
+        c.save();
+        c.beginPath();
+        c.roundRect(imgX, imgY, imgW, imgH, 4);
+        c.clip();
+
+        if (photoObj && photoObj.img) {
+          const iw = photoObj.img.naturalWidth || photoObj.img.width;
+          const ih = photoObj.img.naturalHeight || photoObj.img.height;
+          const scale = Math.max(imgW / iw, imgH / ih);
+          const dw = iw * scale;
+          const dh = ih * scale;
+          const dx = imgX + (imgW - dw) / 2;
+          let dy = imgY + (imgH - dh) / 2;
+          if (photoObj.focus === 'top') dy = imgY;
+          if (photoObj.focus === 'bottom') dy = imgY + (imgH - dh);
+          c.drawImage(photoObj.img, dx, dy, dw, dh);
+        } else {
+          // Honest geometric placeholder when no custom photos uploaded yet (R-23)
+          const grad = c.createLinearGradient(imgX, imgY, imgX + imgW, imgY + imgH);
+          grad.addColorStop(0, '#1E293B');
+          grad.addColorStop(1, '#0F172A');
+          c.fillStyle = grad;
+          c.fillRect(imgX, imgY, imgW, imgH);
+          c.strokeStyle = 'rgba(255,255,255,0.16)';
+          c.lineWidth = 3;
+          c.strokeRect(imgX + 18, imgY + 18, imgW - 36, imgH - 36);
+          c.fillStyle = accentColor;
+          c.font = '700 32px system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(`FOTO 0${fallbackIdx + 1}`, imgX + imgW / 2, imgY + imgH / 2 - 14);
+          c.fillStyle = 'rgba(255,255,255,0.65)';
+          c.font = '500 20px system-ui, sans-serif';
+          c.fillText('Unggah di tab Custom Gambar', imgX + imgW / 2, imgY + imgH / 2 + 24);
+        }
+        c.restore();
+
+        // Caption strip
+        const capY = h / 2 - botPad * 0.48;
+        c.fillStyle = accentColor;
+        c.beginPath();
+        c.roundRect(-w / 2 + pad, capY - 12, 24, 24, 6);
+        c.fill();
+        c.strokeStyle = '#FFFFFF';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(-w / 2 + pad + 12, capY, 5, 0, Math.PI * 2);
+        c.stroke();
+
+        c.fillStyle = '#0F172A';
+        c.font = `700 ${Math.max(18, Math.round(w * 0.052))}px system-ui, -apple-system, sans-serif`;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        const cap = (photoObj && photoObj.caption) || captionText || `SCENE 0${fallbackIdx + 1}`;
+        c.fillText(cap.slice(0, 22), -w / 2 + pad + 34, capY + 1);
+
+        c.fillStyle = 'rgba(15,23,42,0.45)';
+        c.font = '600 18px monospace';
+        c.textAlign = 'right';
+        c.fillText(`0${fallbackIdx + 1}`, w / 2 - pad, capY + 1);
+
+        c.restore();
+      }
+
+      function drawMusicNotes(c, t, mid, inkColor) {
+        c.save();
+        // Sweeping 5-line musical staff
+        c.strokeStyle = inkColor === '#F8FAFC' ? 'rgba(248,250,252,0.28)' : 'rgba(15,23,42,0.34)';
+        c.lineWidth = 3.5;
+        const wave = Math.sin(t * 2.4) * 24;
+        for (let i = 0; i < 5; i++) {
+          const yOff = i * 26;
+          c.beginPath();
+          c.moveTo(-60, 1520 + yOff);
+          c.bezierCurveTo(260, 1340 + yOff + wave, 480, 740 + yOff - wave, 1140, 120 + yOff);
+          c.stroke();
+        }
+
+        // Floating eighth notes
+        const notes = [
+          { x: 180, y: 540, sc: 1.2, ph: 0.4 },
+          { x: 860, y: 480, sc: 1.35, ph: 1.6 },
+          { x: 240, y: 1320, sc: 1.15, ph: 2.7 },
+          { x: 840, y: 1240, sc: 1.25, ph: 3.9 },
+          { x: 540, y: 1520, sc: 1.0, ph: 5.1 },
+        ];
+        c.fillStyle = inkColor;
+        for (const n of notes) {
+          const dy = Math.sin(t * 3.4 + n.ph) * (16 + mid * 24);
+          const rot = Math.cos(t * 2.2 + n.ph) * 0.14;
+          c.save();
+          c.translate(n.x, n.y + dy);
+          c.rotate(rot);
+          c.scale(n.sc, n.sc);
+          c.beginPath();
+          c.ellipse(0, 22, 18, 13, -0.35, 0, Math.PI * 2);
+          c.fill();
+          c.fillRect(11, -44, 8, 66);
+          c.beginPath();
+          c.moveTo(15, -44);
+          c.quadraticCurveTo(48, -28, 30, 8);
+          c.quadraticCurveTo(34, -14, 15, -24);
+          c.fill();
+          c.restore();
+        }
+        c.restore();
+      }
+
+      function drawKineticLyric(c, lyric, t, th, bass, isDarkBg) {
+        const elapsed = t - lyric.start;
+        const dur = Math.max(0.2, lyric.end - lyric.start);
+        const exitStart = lyric.end - 0.25;
+        const inP = silkyEase(clamp(elapsed / 0.42, 0, 1));
+        const outP = t > exitStart ? 1 - silkyEase(clamp((t - exitStart) / 0.25, 0, 1)) : 1;
+        const alpha = inP * outP;
+        if (alpha <= 0.01) return;
+
+        c.save();
+        c.globalAlpha = alpha;
+
+        // Auto-fit font size inside 960px safe width
+        const text = lyric.text;
+        let fontSize = text.length > 18 ? 64 : text.length > 12 ? 82 : 104;
+        const isItalic = lyric.anim === 'focusDrift' || lyric.anim === 'ghostConverge';
+        const fontStr = `${isItalic ? 'italic ' : ''}800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        c.font = fontStr;
+        const measured = c.measureText(text).width;
+        if (measured > 900) {
+          fontSize = Math.max(40, Math.floor(fontSize * (900 / measured)));
+          c.font = `${isItalic ? 'italic ' : ''}800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        }
+        const finalW = c.measureText(text).width;
+
+        const baseX = 540;
+        const baseY = 1480;
+        const beatScale = state.beatPulse ? 1 + bass * 0.035 : 1;
+        const textColor = lyric.accent
+          ? th.accentBright
+          : isDarkBg
+          ? '#FFFFFF'
+          : th.ink;
+
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+
+        if (lyric.anim === 'inkHighlight') {
+          const barW = (finalW + 64) * smoothInOut(clamp(elapsed / 0.38, 0, 1));
+          const barH = fontSize + 38;
+          c.translate(baseX, baseY);
+          c.scale(beatScale, beatScale);
+          c.fillStyle = lyric.accent ? th.accent : th.ink;
+          c.beginPath();
+          c.roundRect(-barW / 2, -barH / 2, barW, barH, 14);
+          c.fill();
+          c.fillStyle = '#FFFFFF';
+          c.fillText(text, 0, 2);
+        } else if (lyric.anim === 'flip3D') {
+          const sy = Math.max(0.05, inP);
+          const dy = (1 - inP) * 55;
+          c.translate(baseX, baseY + dy);
+          c.scale(beatScale, sy * beatScale);
+          c.shadowColor = 'rgba(0,0,0,0.28)';
+          c.shadowBlur = 18;
+          c.fillStyle = textColor;
+          c.fillText(text, 0, 0);
+        } else if (lyric.anim === 'ghostConverge') {
+          const spread = (1 - smoothInOut(clamp(elapsed / 0.5, 0, 1))) * 58;
+          c.translate(baseX, baseY);
+          c.scale(beatScale, beatScale);
+          if (spread > 1) {
+            c.save();
+            c.globalAlpha = alpha * 0.45;
+            c.strokeStyle = th.accentBright;
+            c.lineWidth = 3;
+            c.strokeText(text, 0, -spread);
+            c.strokeText(text, 0, spread);
+            c.restore();
+          }
+          c.fillStyle = isDarkBg ? '#FFFFFF' : th.ink;
+          c.fillText(text, 0, 0);
+        } else if (lyric.anim === 'splitWipe') {
+          const halfW = (finalW / 2 + 24) * smoothInOut(clamp(elapsed / 0.42, 0, 1));
+          c.translate(baseX, baseY);
+          c.scale(beatScale, beatScale);
+          c.save();
+          c.beginPath();
+          c.rect(-halfW, -fontSize, halfW * 2, fontSize * 2);
+          c.clip();
+          c.fillStyle = textColor;
+          c.fillText(text, 0, 0);
+          c.restore();
+          c.fillStyle = th.accentBright;
+          c.fillRect(-halfW, fontSize * 0.56, halfW * 2, 6);
+        } else if (lyric.anim === 'focusDrift') {
+          const sc = 1.16 - 0.16 * inP;
+          c.translate(baseX, baseY);
+          c.scale(sc * beatScale, sc * beatScale);
+          c.fillStyle = textColor;
+          c.fillText(text, 0, 0);
+        } else {
+          // charWave (per-character silky arc)
+          const chars = Array.from(text);
+          let curX = baseX - finalW / 2;
+          c.textAlign = 'left';
+          for (let i = 0; i < chars.length; i++) {
+            const ch = chars[i];
+            const cw = c.measureText(ch).width;
+            const cp = silkyEase(clamp((elapsed - i * 0.024) / 0.34, 0, 1));
+            const cy = baseY + (1 - cp) * 70;
+            const rot = (1 - cp) * (i % 2 === 0 ? -0.2 : 0.2);
+            c.save();
+            c.globalAlpha = alpha * cp;
+            c.translate(curX + cw / 2, cy);
+            c.rotate(rot);
+            c.scale(beatScale, beatScale);
+            c.fillStyle = textColor;
+            c.fillText(ch, -cw / 2, 0);
+            c.restore();
+            curX += cw;
+          }
+        }
+        c.restore();
+      }
+
+      /** Main 60 FPS Frame Renderer (1080x1920) */
+      function renderStage(t, targetCtx = ctx, W = 1080, H = 1920) {
+        const th = THEMES[state.theme] || THEMES.replay;
+        const f60 = clamp(Math.floor(t * 60), 0, Math.max(0, state.envelopeRms.length - 1));
+        const rms = state.envelopeRms[f60] || 0.2;
+        const bass = state.envelopeBass[f60] || 0.2;
+        const pulse = state.beatPulse ? beatImpulseAt(t) : 0;
+
+        // Determine current act cycling smoothly every ~6 seconds, ending with Outro in last 3.2s
+        const isOutro = t >= Math.max(2, state.duration - 3.2);
+        const beatIndex = state.beats.reduce((acc, b) => (b + state.beatOffsetMs / 1000 <= t ? acc + 1 : acc), 0);
+        const actIndex = Math.floor(beatIndex / 8) % 4; // 0: Studio Polaroid, 1: Melody Notes, 2: Midnight Drop, 3: Perspective Grid
+
+        targetCtx.save();
+        targetCtx.scale(W / 1080, H / 1920);
+
+        // Steadicam 3D-feel breathing camera
+        const camScale = 1.0 + pulse * 0.032 + Math.sin(t * 1.1) * 0.012;
+        const camRot = Math.sin(t * 0.8) * 0.022 + (pulse * (beatIndex % 2 === 0 ? 0.014 : -0.014));
+        const camTx = Math.sin(t * 0.95) * 16;
+        const camTy = Math.cos(t * 0.82) * 14;
+
+        let isDarkBg = state.theme === 'cinema';
+
+        if (isOutro) {
+          isDarkBg = true;
+          const grad = targetCtx.createLinearGradient(0, 0, 1080, 1920);
+          grad.addColorStop(0, '#1F2437');
+          grad.addColorStop(0.6, th.midnight);
+          grad.addColorStop(1, '#04060D');
+          targetCtx.fillStyle = grad;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          // Warm top-left flare
+          const flare = targetCtx.createRadialGradient(80, 120, 20, 80, 120, 560);
+          flare.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+          flare.addColorStop(1, 'rgba(11, 14, 26, 0)');
+          targetCtx.fillStyle = flare;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          const outroP = silkyEase(clamp((t - (state.duration - 3.2)) / 0.8, 0, 1));
+          const fadeEnd = clamp((state.duration - t) / 0.9, 0, 1);
+          targetCtx.save();
+          targetCtx.globalAlpha = outroP * fadeEnd;
+
+          const heroPhoto = state.photos.length ? state.photos[0] : null;
+          targetCtx.save();
+          targetCtx.globalAlpha = 0.45 * outroP * fadeEnd;
+          drawPolaroid(targetCtx, heroPhoto, 540, 680, 360, 430, -4, state.outroSub, th.accent, 0);
+          targetCtx.restore();
+
+          targetCtx.fillStyle = '#FFFFFF';
+          targetCtx.font = '800 108px system-ui, sans-serif';
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.shadowColor = 'rgba(255,255,255,0.4)';
+          targetCtx.shadowBlur = 26;
+          targetCtx.fillText(state.outroTitle || 'REPLAY', 540, 1040);
+
+          targetCtx.shadowBlur = 0;
+          targetCtx.fillStyle = th.accentBright;
+          targetCtx.font = '600 32px monospace';
+          targetCtx.fillText(state.outroSub || 'NOW SHOWING', 540, 1140);
+          targetCtx.restore();
+          targetCtx.restore();
+          return;
+        }
+
+        // --- ACT 0: STUDIO GEOMETRIC + POLAROID DUO ---
+        if (actIndex === 0) {
+          const bg = targetCtx.createRadialGradient(540, 820, 80, 540, 960, 1200);
+          bg.addColorStop(0, th.studioBg);
+          bg.addColorStop(1, th.studioEdge);
+          targetCtx.fillStyle = bg;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          targetCtx.save();
+          targetCtx.translate(540 + camTx, 960 + camTy);
+          targetCtx.rotate(camRot);
+          targetCtx.scale(camScale, camScale);
+          targetCtx.translate(-540, -960);
+
+          // Geometric circles & vertical pill bars
+          targetCtx.fillStyle = th.accentBright;
+          targetCtx.globalAlpha = 0.72;
+          targetCtx.beginPath();
+          targetCtx.arc(820, 1180, 230 + pulse * 18, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.fillStyle = th.ink;
+          targetCtx.globalAlpha = 0.85;
+          targetCtx.beginPath();
+          targetCtx.arc(240, 360, 145, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.roundRect(140, 1020, 44, 290, 22);
+          targetCtx.roundRect(204, 1110, 44, 200, 22);
+          targetCtx.fill();
+          targetCtx.globalAlpha = 1;
+
+          // 2 Polaroids
+          const idxA = Math.floor(beatIndex / 4) % Math.max(1, state.photos.length);
+          const idxB = (idxA + 1) % Math.max(1, state.photos.length);
+          drawPolaroid(targetCtx, state.photos[idxB] || null, 720, 990, 370, 440, -9, 'SCENE 02', th.ink, idxB);
+          drawPolaroid(targetCtx, state.photos[idxA] || null, 520, 740, 450, 535, 7, 'NOW SHOWING', th.accent, idxA);
+          targetCtx.restore();
+        }
+
+        // --- ACT 1: TURQUOISE MELODY STAGE + ANIMATED MUSIC NOTES ---
+        else if (actIndex === 1) {
+          const grad = targetCtx.createRadialGradient(260, 460, 40, 540, 960, 1300);
+          grad.addColorStop(0, th.accentBright);
+          grad.addColorStop(1, th.accent);
+          targetCtx.fillStyle = grad;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          // Subtle diagonal stripe sweep on second half of act
+          if (beatIndex % 8 >= 4) {
+            targetCtx.save();
+            targetCtx.fillStyle = 'rgba(255,255,255,0.22)';
+            targetCtx.translate(540, 960);
+            targetCtx.rotate(0.42);
+            const slide = (t * 120) % 220;
+            for (let y = -1400; y < 1400; y += 220) {
+              targetCtx.fillRect(-1200, y + slide, 2400, 95);
+            }
+            targetCtx.restore();
+          }
+
+          if (state.showNotes) {
+            drawMusicNotes(targetCtx, t, rms, '#0F172A');
+          }
+
+          targetCtx.save();
+          targetCtx.translate(540 + camTx, 960 + camTy);
+          targetCtx.rotate(camRot);
+          targetCtx.scale(camScale, camScale);
+          targetCtx.translate(-540, -960);
+          const idx = Math.floor(beatIndex / 2) % Math.max(1, state.photos.length);
+          drawPolaroid(targetCtx, state.photos[idx] || null, 540, 820, 470, 555, Math.sin(t * 1.8) * 7, 'MELODY', '#0F172A', idx);
+          targetCtx.restore();
+        }
+
+        // --- ACT 2: MIDNIGHT BOKEH DROP ---
+        else if (actIndex === 2) {
+          isDarkBg = true;
+          targetCtx.fillStyle = th.midnight;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          // Warm top-left + cyan bottom-right glows
+          const g1 = targetCtx.createRadialGradient(100, 140, 20, 100, 140, 520);
+          g1.addColorStop(0, 'rgba(251,191,36,0.34)');
+          g1.addColorStop(1, 'rgba(11,14,26,0)');
+          targetCtx.fillStyle = g1;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          const g2 = targetCtx.createRadialGradient(980, 1780, 20, 980, 1780, 540);
+          g2.addColorStop(0, 'rgba(56,214,199,0.28)');
+          g2.addColorStop(1, 'rgba(11,14,26,0)');
+          targetCtx.fillStyle = g2;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          if (state.showNotes) {
+            for (let i = 0; i < 14; i++) {
+              const bx = ((i * 197 + Math.sin(t * 0.9 + i) * 60) % 1080 + 1080) % 1080;
+              const by = ((i * 263 - t * (38 + (i % 4) * 14)) % 1920 + 1920) % 1920;
+              const br = 12 + (i % 4) * 8 + pulse * 4;
+              targetCtx.save();
+              targetCtx.globalAlpha = 0.42 + 0.25 * Math.sin(t * 3 + i);
+              targetCtx.fillStyle = i % 3 === 0 ? th.warm : i % 3 === 1 ? th.accentBright : '#FFFFFF';
+              targetCtx.beginPath();
+              targetCtx.arc(bx, by, br, 0, Math.PI * 2);
+              targetCtx.fill();
+              targetCtx.restore();
+            }
+          }
+
+          targetCtx.save();
+          targetCtx.translate(540 + camTx, 960 + camTy);
+          targetCtx.rotate(camRot * 1.3);
+          targetCtx.scale(camScale, camScale);
+          targetCtx.translate(-540, -960);
+
+          const idx = Math.floor(beatIndex / 2) % Math.max(1, state.photos.length);
+          drawPolaroid(targetCtx, state.photos[idx] || null, 540, 840, 480, 565, Math.sin(t * 2.1) * 8, 'MIDNIGHT DROP', th.accentBright, idx);
+          targetCtx.restore();
+        }
+
+        // --- ACT 3: PERSPECTIVE GRID WALL COLLAGE ---
+        else {
+          targetCtx.fillStyle = th.studioBg;
+          targetCtx.fillRect(0, 0, 1080, 1920);
+
+          // Tilted moving perspective grid
+          targetCtx.save();
+          targetCtx.translate(540, 960);
+          targetCtx.rotate(-0.24);
+          targetCtx.strokeStyle = isDarkBg ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.11)';
+          targetCtx.lineWidth = 2.5;
+          const shift = (t * 68) % 120;
+          for (let gx = -1200; gx <= 1200; gx += 120) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(gx + shift, -1500);
+            targetCtx.lineTo(gx + shift, 1500);
+            targetCtx.stroke();
+          }
+          for (let gy = -1500; gy <= 1500; gy += 120) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(-1200, gy + shift * 0.5);
+            targetCtx.lineTo(1200, gy + shift * 0.5);
+            targetCtx.stroke();
+          }
+          targetCtx.restore();
+
+          targetCtx.save();
+          targetCtx.translate(540 + camTx, 960 + camTy);
+          targetCtx.rotate(camRot);
+          targetCtx.scale(camScale, camScale);
+          targetCtx.translate(-540, -960);
+
+          const n = Math.max(1, state.photos.length);
+          const i0 = beatIndex % n;
+          const i1 = (beatIndex + 1) % n;
+          const i2 = (beatIndex + 2) % n;
+          drawPolaroid(targetCtx, state.photos[i1] || null, 270, 520, 355, 420, -11, 'FRAME 02', th.ink, i1);
+          drawPolaroid(targetCtx, state.photos[i2] || null, 810, 610, 355, 420, 10, 'FRAME 03', th.accent, i2);
+          drawPolaroid(targetCtx, state.photos[i0] || null, 530, 930, 445, 525, -3, 'REPLAY', th.accent, i0);
+          targetCtx.restore();
+        }
+
+        // --- ACTIVE LYRIC OVERLAY ---
+        for (let i = 0; i < state.lyrics.length; i++) {
+          const l = state.lyrics[i];
+          if (t >= l.start && t <= l.end) {
+            drawKineticLyric(targetCtx, l, t, th, bass, isDarkBg);
+          }
+        }
+
+        // Subtle bottom beat equalizer strip (synced to real audio RMS)
+        const barCount = 24;
+        const barW = 14;
+        const gap = 12;
+        const totalW = barCount * (barW + gap) - gap;
+        const startX = (1080 - totalW) / 2;
+        targetCtx.save();
+        targetCtx.globalAlpha = 0.45;
+        targetCtx.fillStyle = isDarkBg ? th.accentBright : th.ink;
+        for (let b = 0; b < barCount; b++) {
+          const envIdx = clamp(f60 - Math.abs(b - barCount / 2) * 2, 0, Math.max(0, state.envelopeRms.length - 1));
+          const val = state.envelopeRms[envIdx] || 0.15;
+          const bh = 8 + val * 38;
+          targetCtx.beginPath();
+          targetCtx.roundRect(startX + b * (barW + gap), 1848 - bh / 2, barW, bh, 7);
+          targetCtx.fill();
+        }
+        targetCtx.restore();
+
+        targetCtx.restore();
+      }
+
+      // =========================================================================
+      // 7. TIMELINE WAVEFORM & BEAT MARKERS RENDERER
+      // =========================================================================
+      function drawTimeline() {
+        const w = timelineCanvas.width;
+        const h = timelineCanvas.height;
+        const isLight = document.documentElement.classList.contains('light');
+        tlCtx.clearRect(0, 0, w, h);
+
+        // Background
+        tlCtx.fillStyle = isLight ? '#F8FAFC' : '#0F172A';
+        tlCtx.fillRect(0, 0, w, h);
+
+        // Waveform bars
+        const bars = state.waveform.length;
+        const bw = w / bars;
+        tlCtx.fillStyle = isLight ? 'rgba(15,23,42,0.22)' : 'rgba(226,232,240,0.24)';
+        for (let i = 0; i < bars; i++) {
+          const amp = state.waveform[i] || 0.12;
+          const bh = Math.max(4, amp * (h - 20));
+          tlCtx.fillRect(i * bw, (h - bh) / 2, Math.max(1.5, bw - 1), bh);
+        }
+
+        // Detected beat markers
+        const offSec = state.beatOffsetMs / 1000;
+        for (let i = 0; i < state.beats.length; i++) {
+          const bt = state.beats[i] + offSec;
+          const x = (bt / Math.max(0.1, state.duration)) * w;
+          const isDown = i % 4 === 0;
+          tlCtx.fillStyle = isDown ? '#14B8A6' : 'rgba(20, 184, 166, 0.45)';
+          tlCtx.fillRect(x, 0, isDown ? 2 : 1, isDown ? h : 16);
+        }
+
+        // Lyric span bars at bottom
+        tlCtx.fillStyle = 'rgba(251, 191, 36, 0.72)';
+        for (const l of state.lyrics) {
+          const x0 = (l.start / Math.max(0.1, state.duration)) * w;
+          const x1 = (l.end / Math.max(0.1, state.duration)) * w;
+          tlCtx.fillRect(x0, h - 6, Math.max(3, x1 - x0), 4);
+        }
+
+        // Playhead
+        const px = (state.currentTime / Math.max(0.1, state.duration)) * w;
+        tlCtx.fillStyle = '#F43F5E';
+        tlCtx.fillRect(px - 1, 0, 2.5, h);
+      }
+
+      // Timeline click/drag scrub
+      let isScrubbing = false;
+      function scrubFromPointer(e) {
+        const rect = timelineCanvas.getBoundingClientRect();
+        const frac = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+        const newTime = frac * state.duration;
+        state.currentTime = newTime;
+        if (state.isPlaying) {
+          startAudioPlayback(newTime);
+        } else {
+          renderStage(newTime);
+          drawTimeline();
+          timecodeDisplay.textContent = `${formatTime(newTime)} / ${formatTime(state.duration)}`;
+        }
+      }
+      timelineCanvas.addEventListener('pointerdown', (e) => {
+        isScrubbing = true;
+        timelineCanvas.setPointerCapture(e.pointerId);
+        scrubFromPointer(e);
+      });
+      timelineCanvas.addEventListener('pointermove', (e) => {
+        if (isScrubbing) scrubFromPointer(e);
+      });
+      timelineCanvas.addEventListener('pointerup', () => {
+        isScrubbing = false;
+      });
+
+      // =========================================================================
+      // 8. ANIMATION LOOP (60 FPS PREVIEW)
+      // =========================================================================
+      function tick() {
+        if (state.isPlaying && !state.isExporting && audioCtx) {
+          const elapsed = audioCtx.currentTime - playbackStartCtxTime;
+          state.currentTime = clamp(playbackStartOffset + elapsed, 0, state.duration);
+          renderStage(state.currentTime);
+          drawTimeline();
+          timecodeDisplay.textContent = `${formatTime(state.currentTime)} / ${formatTime(state.duration)}`;
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // =========================================================================
+      // 9. REAL 60 FPS VIDEO EXPORT (Canvas 60fps + Audio MediaRecorder)
+      // =========================================================================
+      async function startExport60FPS() {
+        if (state.isExporting) return;
+        stopAudioPlayback();
+
+        if (!state.audioBuffer) {
+          state.audioBuffer = buildDemoAudioBuffer(30.0, 92.0);
+          analyzeAudioBuffer(state.audioBuffer);
+        }
+
+        if (typeof MediaRecorder === 'undefined' || !stageCanvas.captureStream) {
+          showBanner('Browser ini tidak mendukung MediaRecorder Canvas 60 FPS. Coba buka di Chrome atau Edge terbaru.', 'error');
+          return;
+        }
+
+        const ac = ensureAudioCtx();
+        const exportDur = clamp(parseFloat(exportDurationInput.value) || state.duration, 3, state.duration);
+        const is720 = exportQuality.value === '720';
+        const outW = is720 ? 720 : 1080;
+        const outH = is720 ? 1280 : 1920;
+        const bitrate = is720 ? 8_000_000 : 12_000_000;
+
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = outW;
+        exportCanvas.height = outH;
+        const eCtx = exportCanvas.getContext('2d');
+
+        // Combine 60fps video track + live Web Audio stream
+        const videoStream = exportCanvas.captureStream(60);
+        const audioDest = ac.createMediaStreamDestination();
+        const combinedStream = new MediaStream([
+          ...videoStream.getVideoTracks(),
+          ...audioDest.stream.getAudioTracks(),
+        ]);
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm',
+        ];
+        const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
+
+        try {
+          mediaRecorder = new MediaRecorder(
+            combinedStream,
+            chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate }
+          );
+        } catch (err) {
+          showBanner(`Gagal menginisialisasi perekam 60 FPS: ${err.message}`, 'error');
+          return;
+        }
+
+        const chunks = [];
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        state.isExporting = true;
+        exportCancelled = false;
+        exportOverlay.classList.remove('hidden');
+        exportResultBox.classList.add('hidden');
+        btnExport60.disabled = true;
+        btnExport60Panel.disabled = true;
+
+        const src = ac.createBufferSource();
+        src.buffer = state.audioBuffer;
+        src.connect(audioDest);
+
+        mediaRecorder.onstop = () => {
+          state.isExporting = false;
+          exportOverlay.classList.add('hidden');
+          btnExport60.disabled = false;
+          btnExport60Panel.disabled = false;
+          try { src.stop(); } catch (_) {}
+
+          if (exportCancelled) {
+            showBanner('Ekspor 60 FPS dibatalkan.', 'info');
+            return;
+          }
+
+          const blob = new Blob(chunks, { type: chosenMime || `video/${ext}` });
+          const url = URL.createObjectURL(blob);
+          const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
+          const fname = `PMV_Kinetic_${outW}x${outH}_60fps.${ext}`;
+
+          downloadVideoLink.href = url;
+          downloadVideoLink.download = fname;
+          exportFileMeta.textContent = `${sizeMb} MB, 60 FPS (${ext.toUpperCase()})`;
+          exportResultBox.classList.remove('hidden');
+          showBanner(`Ekspor 60 FPS selesai (${sizeMb} MB). Klik tombol unduh atau simpan otomatis.`, 'success');
+
+          // Trigger automatic download
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+
+        mediaRecorder.start(200);
+        src.start(0, 0, exportDur);
+        const startCtxT = ac.currentTime;
+        const totalExpectedFrames = Math.ceil(exportDur * 60);
+
+        function exportLoop() {
+          if (exportCancelled || !state.isExporting) return;
+          const t = ac.currentTime - startCtxT;
+          if (t >= exportDur) {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+              mediaRecorder.stop();
+            }
+            return;
+          }
+          renderStage(t, eCtx, outW, outH);
+          renderStage(t, ctx, 1080, 1920);
+          state.currentTime = t;
+
+          const pct = Math.min(100, Math.round((t / exportDur) * 100));
+          const curFrame = Math.min(totalExpectedFrames, Math.floor(t * 60));
+          exportProgressBar.style.width = `${pct}%`;
+          exportProgressText.textContent = `${pct}% (${curFrame} / ${totalExpectedFrames} frame)`;
+          timecodeDisplay.textContent = `${formatTime(t)} / ${formatTime(exportDur)}`;
+
+          requestAnimationFrame(exportLoop);
+        }
+
+        requestAnimationFrame(exportLoop);
+      }
+
+      btnCancelExport.addEventListener('click', () => {
+        exportCancelled = true;
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+      });
+
+      // =========================================================================
+      // 10. LYRICS EDITOR & AUTO-SYNC TO BEAT
+      // =========================================================================
+      function autoSyncLyricsToBeats(stepBeats = 2) {
+        if (!state.lyrics.length) return;
+        const offSec = state.beatOffsetMs / 1000;
+        const beats = state.beats.length
+          ? state.beats.map((b) => Math.max(0, b + offSec))
+          : Array.from({ length: Math.ceil(state.duration / 0.65) }, (_, i) => i * 0.65);
+
+        const usableEnd = Math.max(2, state.duration - 3.2);
+        const step = Math.max(1, stepBeats);
+
+        state.lyrics.forEach((l, idx) => {
+          const bIdx = Math.min(beats.length - 1, idx * step);
+          const nextIdx = Math.min(beats.length - 1, (idx + 1) * step);
+          const st = beats[bIdx] ?? idx * 1.2;
+          let en = nextIdx > bIdx ? beats[nextIdx] - 0.05 : st + 1.2;
+          if (en <= st + 0.25) en = st + 0.9;
+          l.start = Math.round(Math.min(usableEnd - 0.4, st) * 100) / 100;
+          l.end = Math.round(Math.min(usableEnd, en) * 100) / 100;
+        });
+
+        renderLyricsUI();
+        drawTimeline();
+        renderStage(state.currentTime);
+        showBanner(`${state.lyrics.length} baris lirik disinkronkan otomatis ke beat terdeteksi (${state.bpm.toFixed(1)} BPM).`, 'success');
+      }
+
+      function renderLyricsUI() {
+        lyricsList.innerHTML = '';
+        if (!state.lyrics.length) {
+          const empty = document.createElement('div');
+          empty.className = 'p-5 rounded-md border border-[var(--border)] bg-[var(--background)] text-center text-xs text-[var(--muted-foreground)]';
+          empty.textContent = 'Belum ada baris lirik. Klik "+ Tambah Baris" atau tempel lirik massal di atas.';
+          lyricsList.appendChild(empty);
+          return;
+        }
+
+        state.lyrics.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'p-3 rounded-md border border-[var(--border)] bg-[var(--background)] space-y-2';
+
+          row.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-[var(--muted-foreground)] w-5 shrink-0">${idx + 1}.</span>
+              <input
+                type="text"
+                aria-label="Teks lirik baris ${idx + 1}"
+                value="${item.text.replace(/"/g, '&quot;')}"
+                class="lyric-text flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]"
+              />
+              <button type="button" aria-label="Hapus baris ${idx + 1}" class="lyric-del px-2.5 py-1.5 min-h-[36px] text-xs rounded border border-[var(--border)] hover:border-red-500">
+                Hapus
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label class="flex items-center gap-1">
+                <span class="text-[var(--muted-foreground)]">Mulai</span>
+                <input type="number" step="0.05" min="0" max="300" value="${item.start}" class="lyric-start w-16 px-1.5 py-1 font-mono rounded border border-[var(--border)] bg-[var(--card)]" />
+              </label>
+              <label class="flex items-center gap-1">
+                <span class="text-[var(--muted-foreground)]">Selesai</span>
+                <input type="number" step="0.05" min="0" max="300" value="${item.end}" class="lyric-end w-16 px-1.5 py-1 font-mono rounded border border-[var(--border)] bg-[var(--card)]" />
+              </label>
+              <select aria-label="Animasi baris ${idx + 1}" class="lyric-anim px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]">
+                <option value="charWave" ${item.anim === 'charWave' ? 'selected' : ''}>Char Wave</option>
+                <option value="flip3D" ${item.anim === 'flip3D' ? 'selected' : ''}>Flip 3D</option>
+                <option value="focusDrift" ${item.anim === 'focusDrift' ? 'selected' : ''}>Focus Drift</option>
+                <option value="inkHighlight" ${item.anim === 'inkHighlight' ? 'selected' : ''}>Ink Highlight</option>
+                <option value="splitWipe" ${item.anim === 'splitWipe' ? 'selected' : ''}>Split Wipe</option>
+                <option value="ghostConverge" ${item.anim === 'ghostConverge' ? 'selected' : ''}>Ghost Converge</option>
+              </select>
+              <label class="flex items-center gap-1 ml-auto">
+                <input type="checkbox" ${item.accent ? 'checked' : ''} class="lyric-accent accent-[#14B8A6]" />
+                <span>Aksen</span>
+              </label>
+              <button type="button" class="lyric-set-now px-2 py-1 rounded border border-[var(--border)] hover:border-[#14B8A6]">
+                Set ke Playhead
+              </button>
+            </div>
+          `;
+
+          row.querySelector('.lyric-text').addEventListener('input', (e) => {
+            item.text = e.target.value;
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-start').addEventListener('change', (e) => {
+            item.start = Math.max(0, parseFloat(e.target.value) || 0);
+            drawTimeline();
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-end').addEventListener('change', (e) => {
+            item.end = Math.max(item.start + 0.1, parseFloat(e.target.value) || item.start + 1);
+            drawTimeline();
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-anim').addEventListener('change', (e) => {
+            item.anim = e.target.value;
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-accent').addEventListener('change', (e) => {
+            item.accent = e.target.checked;
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-set-now').addEventListener('click', () => {
+            const len = Math.max(0.5, item.end - item.start);
+            item.start = Math.round(state.currentTime * 100) / 100;
+            item.end = Math.round((state.currentTime + len) * 100) / 100;
+            renderLyricsUI();
+            drawTimeline();
+            renderStage(state.currentTime);
+          });
+          row.querySelector('.lyric-del').addEventListener('click', () => {
+            state.lyrics = state.lyrics.filter((x) => x.id !== item.id);
+            renderLyricsUI();
+            drawTimeline();
+            renderStage(state.currentTime);
+          });
+
+          lyricsList.appendChild(row);
+        });
+      }
+
+      // =========================================================================
+      // 11. CUSTOM PHOTOS MANAGER
+      // =========================================================================
+      function renderPhotosUI() {
+        photosList.innerHTML = '';
+        photoCountLabel.textContent = `${state.photos.length} foto custom diunggah`;
+        photosEmptyState.classList.toggle('hidden', state.photos.length > 0);
+
+        state.photos.forEach((p, idx) => {
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)] space-y-2';
+          card.innerHTML = `
+            <div class="flex gap-2.5 items-start">
+              <img src="${p.url}" alt="Foto custom ${idx + 1}: ${p.name}" width="64" height="80" class="w-16 h-20 object-cover rounded border border-[var(--border)] shrink-0" />
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <input type="text" aria-label="Caption Polaroid foto ${idx + 1}" value="${p.caption.replace(/"/g, '&quot;')}" placeholder="Caption Polaroid" class="photo-cap w-full px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--card)]" />
+                <select aria-label="Fokus crop foto ${idx + 1}" class="photo-focus w-full px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--card)]">
+                  <option value="center" ${p.focus === 'center' ? 'selected' : ''}>Fokus: Tengah</option>
+                  <option value="top" ${p.focus === 'top' ? 'selected' : ''}>Fokus: Atas (Wajah)</option>
+                  <option value="bottom" ${p.focus === 'bottom' ? 'selected' : ''}>Fokus: Bawah</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-1.5 text-xs">
+              <div class="flex gap-1">
+                <button type="button" class="photo-up px-2 py-1 rounded border border-[var(--border)]" ${idx === 0 ? 'disabled' : ''}>Naik</button>
+                <button type="button" class="photo-down px-2 py-1 rounded border border-[var(--border)]" ${idx === state.photos.length - 1 ? 'disabled' : ''}>Turun</button>
+              </div>
+              <button type="button" class="photo-del px-2 py-1 rounded border border-[var(--border)] hover:border-red-500">Hapus</button>
+            </div>
+          `;
+
+          card.querySelector('.photo-cap').addEventListener('input', (e) => {
+            p.caption = e.target.value;
+            renderStage(state.currentTime);
+          });
+          card.querySelector('.photo-focus').addEventListener('change', (e) => {
+            p.focus = e.target.value;
+            renderStage(state.currentTime);
+          });
+          card.querySelector('.photo-up').addEventListener('click', () => {
+            if (idx > 0) {
+              [state.photos[idx - 1], state.photos[idx]] = [state.photos[idx], state.photos[idx - 1]];
+              renderPhotosUI();
+              renderStage(state.currentTime);
+            }
+          });
+          card.querySelector('.photo-down').addEventListener('click', () => {
+            if (idx < state.photos.length - 1) {
+              [state.photos[idx + 1], state.photos[idx]] = [state.photos[idx], state.photos[idx + 1]];
+              renderPhotosUI();
+              renderStage(state.currentTime);
+            }
+          });
+          card.querySelector('.photo-del').addEventListener('click', () => {
+            URL.revokeObjectURL(p.url);
+            state.photos = state.photos.filter((x) => x.id !== p.id);
+            renderPhotosUI();
+            renderStage(state.currentTime);
+          });
+
+          photosList.appendChild(card);
+        });
+      }
+
+      photoFileInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        let loaded = 0;
+        for (const file of files) {
+          if (!file.type.startsWith('image/')) continue;
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          await new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+            img.src = url;
+          });
+          state.photos.push({
+            id: nextPhotoId++,
+            name: file.name,
+            img,
+            url,
+            caption: `NOW SHOWING`,
+            focus: 'center',
+          });
+          loaded++;
+        }
+        photoFileInput.value = '';
+        renderPhotosUI();
+        renderStage(state.currentTime);
+        if (loaded > 0) {
+          showBanner(`${loaded} gambar custom berhasil ditambahkan ke Polaroid 3D.`, 'success');
+        }
+      });
+
+      document.getElementById('btnClearPhotos').addEventListener('click', () => {
+        state.photos.forEach((p) => URL.revokeObjectURL(p.url));
+        state.photos = [];
+        renderPhotosUI();
+        renderStage(state.currentTime);
+      });
+
+      // =========================================================================
+      // 12. EVENT WIRING (TABS, AUDIO UPLOAD, BUTTONS, THEME)
+      // =========================================================================
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.setAttribute('aria-selected', String(active));
+            b.classList.toggle('studio-accent-border', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('font-bold', active);
+            b.classList.toggle('text-[var(--foreground)]', active);
+            b.classList.toggle('text-[var(--muted-foreground)]', !active);
+          });
+          ['audio', 'lyrics', 'photos', 'style'].forEach((id) => {
+            document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== target);
+          });
+        });
+      });
+
+      audioFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        stopAudioPlayback();
+        audioFileName.textContent = `Menganalisis beat: ${file.name}...`;
+        showBanner(`Memproses audio & mendeteksi beat otomatis dari "${file.name}"...`, 'info');
+        try {
+          const arrBuf = await file.arrayBuffer();
+          const ac = ensureAudioCtx();
+          const decoded = await ac.decodeAudioData(arrBuf);
+          state.audioBuffer = decoded;
+          state.audioFileName = file.name;
+          state.currentTime = 0;
+          audioFileName.textContent = `${file.name} (${decoded.duration.toFixed(1)}s)`;
+          analyzeAudioBuffer(decoded);
+          renderStage(0);
+          showBanner(`Audio siap: ${state.bpm.toFixed(1)} BPM dengan ${state.beats.length} beat terdeteksi.`, 'success');
+        } catch (err) {
+          audioFileName.textContent = 'Gagal membaca file audio';
+          showBanner(`Tidak dapat mendekode audio dari file tersebut (${err.message}). Gunakan MP3, WAV, M4A, atau MP4 standar.`, 'error');
+        }
+      });
+
+      beatSensitivity.addEventListener('input', (e) => {
+        state.beatSensitivity = parseFloat(e.target.value);
+        beatSensVal.textContent = `${state.beatSensitivity.toFixed(2)}x`;
+      });
+      beatSensitivity.addEventListener('change', () => {
+        if (state.audioBuffer) analyzeAudioBuffer(state.audioBuffer);
+      });
+
+      beatOffsetMs.addEventListener('input', (e) => {
+        state.beatOffsetMs = parseInt(e.target.value, 10);
+        beatOffsetVal.textContent = `${state.beatOffsetMs} ms`;
+        drawTimeline();
+      });
+
+      document.getElementById('btnReanalyzeBeat').addEventListener('click', () => {
+        if (!state.audioBuffer) {
+          state.audioBuffer = buildDemoAudioBuffer(30.0, 92.0);
+        }
+        analyzeAudioBuffer(state.audioBuffer);
+        showBanner(`Analisis ulang selesai: ${state.bpm.toFixed(1)} BPM (${state.beats.length} beat).`, 'success');
+      });
+
+      document.getElementById('btnAutoSyncFromAudio').addEventListener('click', () => autoSyncLyricsToBeats(2));
+      document.getElementById('btnAutoSyncBeats').addEventListener('click', () => autoSyncLyricsToBeats(2));
+      document.getElementById('btnSnapInfo').addEventListener('click', () => autoSyncLyricsToBeats(2));
+
+      document.getElementById('btnAddLyric').addEventListener('click', () => {
+        const last = state.lyrics[state.lyrics.length - 1];
+        const st = last ? Math.round((last.end + 0.1) * 100) / 100 : Math.round(state.currentTime * 100) / 100;
+        state.lyrics.push({
+          id: nextLyricId++,
+          start: st,
+          end: Math.round((st + 1.4) * 100) / 100,
+          text: 'Baris lirik baru',
+          anim: 'charWave',
+          accent: false,
+        });
+        renderLyricsUI();
+        drawTimeline();
+      });
+
+      document.getElementById('btnApplyBulkLyrics').addEventListener('click', () => {
+        const raw = document.getElementById('bulkLyricsInput').value.trim();
+        if (!raw) {
+          showBanner('Masukkan minimal satu baris lirik sebelum menerapkan.', 'error');
+          return;
+        }
+        const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        const anims = ['charWave', 'flip3D', 'focusDrift', 'inkHighlight', 'splitWipe', 'ghostConverge'];
+        let hasTimestamps = false;
+
+        const parsed = lines.map((line, i) => {
+          const m = line.match(/^\[(\d{1,2}):(\d{2}(?:\.\d+)?)\]\s*(.+)$/);
+          if (m) {
+            hasTimestamps = true;
+            const st = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+            return {
+              id: nextLyricId++,
+              start: Math.round(st * 100) / 100,
+              end: Math.round((st + 1.8) * 100) / 100,
+              text: m[3].trim(),
+              anim: anims[i % anims.length],
+              accent: i % 3 === 0,
+            };
+          }
+          return {
+            id: nextLyricId++,
+            start: i * 1.2,
+            end: (i + 1) * 1.2,
+            text: line,
+            anim: anims[i % anims.length],
+            accent: i % 3 === 0,
+          };
+        });
+
+        if (hasTimestamps) {
+          for (let i = 0; i < parsed.length - 1; i++) {
+            parsed[i].end = Math.max(parsed[i].start + 0.3, Math.round((parsed[i + 1].start - 0.05) * 100) / 100);
+          }
+          state.lyrics = parsed;
+          renderLyricsUI();
+          drawTimeline();
+          renderStage(state.currentTime);
+          showBanner(`${parsed.length} baris lirik LRC diterapkan dengan timestamp aslinya.`, 'success');
+        } else {
+          state.lyrics = parsed;
+          const step = parseInt(document.getElementById('bulkBeatStep').value, 10) || 2;
+          autoSyncLyricsToBeats(step);
+        }
+      });
+
+      document.querySelectorAll('.theme-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          state.theme = card.dataset.theme;
+          document.querySelectorAll('.theme-card').forEach((c) => {
+            const active = c.dataset.theme === state.theme;
+            c.classList.toggle('border-2', active);
+            c.classList.toggle('studio-accent-border', active);
+            c.classList.toggle('border', !active);
+            c.classList.toggle('border-[var(--border)]', !active);
+          });
+          renderStage(state.currentTime);
+        });
+      });
+
+      document.getElementById('outroTitleInput').addEventListener('input', (e) => {
+        state.outroTitle = e.target.value;
+        renderStage(state.currentTime);
+      });
+      document.getElementById('outroSubInput').addEventListener('input', (e) => {
+        state.outroSub = e.target.value;
+        renderStage(state.currentTime);
+      });
+      document.getElementById('chkBeatPulse').addEventListener('change', (e) => {
+        state.beatPulse = e.target.checked;
+      });
+      document.getElementById('chkShowNotes').addEventListener('change', (e) => {
+        state.showNotes = e.target.checked;
+        renderStage(state.currentTime);
+      });
+
+      btnPlayPause.addEventListener('click', () => {
+        if (state.isPlaying) {
+          stopAudioPlayback();
+        } else {
+          startAudioPlayback(state.currentTime);
+        }
+      });
+
+      btnRestart.addEventListener('click', () => {
+        state.currentTime = 0;
+        if (state.isPlaying) {
+          startAudioPlayback(0);
+        } else {
+          renderStage(0);
+          drawTimeline();
+          timecodeDisplay.textContent = `${formatTime(0)} / ${formatTime(state.duration)}`;
+        }
+      });
+
+      btnLoadDemo.addEventListener('click', () => {
+        stopAudioPlayback();
+        state.audioBuffer = buildDemoAudioBuffer(30.0, 92.0);
+        state.audioFileName = 'Demo Beat 92 BPM';
+        audioFileName.textContent = 'Demo Beat 92 BPM (30.0s, siap diputar & diekspor)';
+        analyzeAudioBuffer(state.audioBuffer);
+        state.currentTime = 0;
+        renderStage(0);
+        showBanner('Beat Demo 92 BPM dimuat. Tekan "Putar Preview" atau "Ekspor Video 60 FPS".', 'success');
+      });
+
+      btnExport60.addEventListener('click', startExport60FPS);
+      btnExport60Panel.addEventListener('click', startExport60FPS);
+
+      btnExportJson.addEventListener('click', () => {
+        const payload = {
+          version: '1.0.0',
+          fps: 60,
+          theme: state.theme,
+          bpm: state.bpm,
+          duration: state.duration,
+          beatOffsetMs: state.beatOffsetMs,
+          beats: state.beats,
+          outroTitle: state.outroTitle,
+          outroSub: state.outroSub,
+          lyrics: state.lyrics,
+          photos: state.photos.map((p) => ({ name: p.name, caption: p.caption, focus: p.focus })),
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pmv_kinetic_project.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showBanner('Konfigurasi proyek (lirik, beat, tema) disimpan ke pmv_kinetic_project.json.', 'success');
+      });
+
+      // Live themechange redraw for timeline canvas
+      window.addEventListener('themechange', drawTimeline);
+
+      // =========================================================================
+      // 13. INITIALIZE STUDIO
+      // =========================================================================
+      // Pre-populate clean 92 BPM default grid before AudioContext is unlocked
+      state.beats = Array.from({ length: 46 }, (_, i) => Math.round((0.12 + i * (60 / 92)) * 1000) / 1000);
+      state.downbeats = state.beats.filter((_, i) => i % 4 === 0);
+      for (let i = 0; i < state.waveform.length; i++) {
+        state.waveform[i] = 0.25 + 0.55 * Math.abs(Math.sin(i * 0.37));
+      }
+      for (let f = 0; f < state.envelopeRms.length; f++) {
+        const t = f / 60;
+        const beatPhase = (t % (60 / 92)) / (60 / 92);
+        state.envelopeRms[f] = 0.28 + 0.62 * Math.exp(-beatPhase * 6);
+        state.envelopeBass[f] = 0.22 + 0.72 * Math.exp(-beatPhase * 9);
+      }
+
+      updateAudioStatsUI();
+      renderLyricsUI();
+      renderPhotosUI();
+      renderStage(0);
+      drawTimeline();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
