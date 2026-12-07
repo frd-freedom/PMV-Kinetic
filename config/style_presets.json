@@ -1,0 +1,214 @@
+{
+  "presets": {
+    "vector-editorial": {
+      "id": "vector-editorial",
+      "name": "Vector Editorial Canvas",
+      "inspiredBy": ["yvrtify", "dapieee"],
+      "idealFor": { "bpmRange": [95, 155], "energy": "medium-high", "mood": "bold-crisp" },
+      "palette": {
+        "canvas": "#FFFFFF",
+        "canvasAlt": "#F6F6F8",
+        "ink": "#18181D",
+        "inkSecondary": "#52525E",
+        "accent": "#E63329",
+        "accentSecondary": "#18181D",
+        "highlight": "#FFE14D",
+        "surface": "#FFFFFF",
+        "surfaceBorder": "#222228",
+        "gridColor": "rgba(24, 24, 29, 0.09)"
+      },
+      "typography": {
+        "displayFont": "Syne",
+        "sansFont": "Space Grotesk",
+        "serifFont": "Playfair Display",
+        "monoFont": "JetBrains Mono",
+        "allowOutlineStack": true,
+        "allowBoundingBox": true
+      },
+      "vfx": {
+        "filmGrain": 0.04,
+        "prismLeak": 0.0,
+        "chromaticAberration": 0.35,
+        "halftoneDots": true,
+        "roundedViewportFrame": false,
+        "persistentWaveform": true
+      },
+      "preferredArchetypes": [
+        "figma-frames-dual",
+        "cutout-sticker-3d",
+        "fullbleed-kinetic-punch",
+        "sliced-mosaic-3d",
+        "polaroid-tilt-depth"
+      ],
+      "preferredThreeObject": "wire-grid-and-stars"
+    },
+    "ui-dark-social": {
+      "id": "ui-dark-social",
+      "name": "3D Social OS Interface",
+      "inspiredBy": ["6zarr", "itzy"],
+      "idealFor": { "bpmRange": [85, 135], "energy": "medium", "mood": "cinematic-modern" },
+      "palette": {
+        "canvas": "#0E0E13",
+        "canvasAlt": "#1A131A",
+        "ink": "#F8F8FA",
+        "inkSecondary": "#A6A8B8",
+        "accent": "#5B64F6",
+        "accentSecondary": "#D62849",
+        "highlight": "#FF3B5C",
+        "surface": "#1A1B22",
+        "surfaceBorder": "rgba(255, 255, 255, 0.14)",
+        "gridColor": "rgba(255, 255, 255, 0.07)"
+      },
+      "typography": {
+        "displayFont": "Space Grotesk",
+        "sansFont": "Inter",
+        "serifFont": "Playfair Display",
+        "monoFont": "JetBrains Mono",
+        "allowOutlineStack": false,
+        "allowBoundingBox": false
+      },
+      "vfx": {
+        "filmGrain": 0.06,
+        "prismLeak": 0.15,
+        "chromaticAberration": 0.5,
+        "halftoneDots": false,
+        "roundedViewportFrame": true,
+        "persistentWaveform": true
+      },
+      "preferredArchetypes": [
+        "social-ui-carousel",
+        "polaroid-tilt-depth",
+        "fullbleed-kinetic-punch",
+        "sliced-mosaic-3d",
+        "figma-frames-dual"
+      ],
+      "preferredThreeObject": "floating-rings"
+    },
+    "collage-dreamy": {
+      "id": "collage-dreamy",
+      "name": "Dreamy Collage & Sticker 3D",
+      "inspiredBy": ["yodaee", "dimas"],
+      "idealFor": { "bpmRange": [65, 128], "energy": "low-medium", "mood": "warm-dreamy" },
+      "palette": {
+        "canvas": "#F4F6F1",
+        "canvasAlt": "#FAF5E8",
+        "ink": "#1C212B",
+        "inkSecondary": "#576071",
+        "accent": "#2356FF",
+        "accentSecondary": "#FFD21F",
+        "highlight": "#89CFF0",
+        "surface": "#FFFFFF",
+        "surfaceBorder": "#2356FF",
+        "gridColor": "rgba(35, 86, 255, 0.09)"
+      },
+      "typography": {
+        "displayFont": "Space Grotesk",
+        "sansFont": "Inter",
+        "serifFont": "Playfair Display",
+        "monoFont": "JetBrains Mono",
+        "allowOutlineStack": true,
+        "allowBoundingBox": true
+      },
+      "vfx": {
+        "filmGrain": 0.05,
+        "prismLeak": 0.25,
+        "chromaticAberration": 0.25,
+        "halftoneDots": true,
+        "roundedViewportFrame": false,
+        "persistentWaveform": false
+      },
+      "preferredArchetypes": [
+        "vinyl-cd-spin",
+        "cutout-sticker-3d",
+        "polaroid-tilt-depth",
+        "sliced-mosaic-3d",
+        "social-ui-carousel"
+      ],
+      "preferredThreeObject": "torus-ring"
+    },
+    "prism-airy": {
+      "id": "prism-airy",
+      "name": "Prismatic Airy 3D Grid",
+      "inspiredBy": ["zeemo"],
+      "idealFor": { "bpmRange": [75, 120], "energy": "smooth-groove", "mood": "ethereal-sleek" },
+      "palette": {
+        "canvas": "#F8F7FA",
+        "canvasAlt": "#EFEAF2",
+        "ink": "#2A1F2D",
+        "inkSecondary": "#856E84",
+        "accent": "#D9467A",
+        "accentSecondary": "#F3B6CE",
+        "highlight": "#FDE2EC",
+        "surface": "#FFFFFF",
+        "surfaceBorder": "rgba(217, 70, 122, 0.28)",
+        "gridColor": "rgba(217, 70, 122, 0.13)"
+      },
+      "typography": {
+        "displayFont": "Inter",
+        "sansFont": "Space Grotesk",
+        "serifFont": "Playfair Display",
+        "monoFont": "JetBrains Mono",
+        "allowOutlineStack": false,
+        "allowBoundingBox": false
+      },
+      "vfx": {
+        "filmGrain": 0.04,
+        "prismLeak": 0.85,
+        "chromaticAberration": 0.4,
+        "halftoneDots": false,
+        "roundedViewportFrame": false,
+        "persistentWaveform": false
+      },
+      "preferredArchetypes": [
+        "sliced-mosaic-3d",
+        "cutout-sticker-3d",
+        "vinyl-cd-spin",
+        "fullbleed-kinetic-punch",
+        "polaroid-tilt-depth"
+      ],
+      "preferredThreeObject": "prism-spheres"
+    },
+    "kinetic-contrast": {
+      "id": "kinetic-contrast",
+      "name": "High-Contrast Beat Flip 3D",
+      "inspiredBy": ["Angkin", "Lia"],
+      "idealFor": { "bpmRange": [115, 185], "energy": "high", "mood": "energetic-playful" },
+      "palette": {
+        "canvas": "#FFFFFF",
+        "canvasAlt": "#0D0D10",
+        "ink": "#111115",
+        "inkSecondary": "#606070",
+        "accent": "#FF2E93",
+        "accentSecondary": "#00D4E5",
+        "highlight": "#FFB800",
+        "surface": "#111115",
+        "surfaceBorder": "#FF2E93",
+        "gridColor": "rgba(17, 17, 21, 0.11)"
+      },
+      "typography": {
+        "displayFont": "Syne",
+        "sansFont": "Space Grotesk",
+        "serifFont": "Playfair Display",
+        "monoFont": "JetBrains Mono",
+        "allowOutlineStack": true,
+        "allowBoundingBox": true
+      },
+      "vfx": {
+        "filmGrain": 0.03,
+        "prismLeak": 0.0,
+        "chromaticAberration": 0.45,
+        "halftoneDots": true,
+        "roundedViewportFrame": true,
+        "persistentWaveform": true
+      },
+      "preferredArchetypes": [
+        "split-screen-contrast",
+        "cutout-sticker-3d",
+        "fullbleed-kinetic-punch",
+        "figma-frames-dual",
+        "sliced-mosaic-3d"
+      ],
+      "preferredThreeObject": "color-cube"
+    }
+  }
+}

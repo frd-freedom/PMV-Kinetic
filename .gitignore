@@ -1,0 +1,16 @@
+# Python virtual environments & cache
+.venv/
+__pycache__/
+*.py[cod]
+
+# Node / Remotion dependencies & build artifacts
+node_modules/
+engine/remotion/node_modules/
+engine/remotion/public/_job_*/
+.remotion/
+dist/
+build/
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,47 @@
+{
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "aspectRatio": "9:16",
+    "fps": 30,
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "crf": 18,
+    "audioBitrate": "192k",
+    "audioCodec": "aac"
+  },
+  "audioAnalysis": {
+    "sampleRate": 22050,
+    "fftSize": 2048,
+    "hopLength": 512,
+    "minBpm": 65,
+    "maxBpm": 185,
+    "kickFreqHz": [25, 145],
+    "snareFreqHz": [180, 2600],
+    "highFreqHz": [2600, 9000]
+  },
+  "scenePlanning": {
+    "minSceneDurationSec": 1.1,
+    "maxSceneDurationSec": 4.2,
+    "introMaxSec": 4.5,
+    "outroMinSec": 1.8,
+    "outroMaxSec": 4.0,
+    "avoidConsecutiveSamePhoto": true,
+    "avoidConsecutiveSameArchetype": true,
+    "avoidConsecutiveSameTransition": true
+  },
+  "qualityControl": {
+    "maxDurationDriftSec": 0.25,
+    "maxConsecutiveBlackFrames": 10,
+    "minLumaThreshold": 8.0,
+    "requiredWidth": 1080,
+    "requiredHeight": 1920,
+    "requiredFps": 30,
+    "autoFixMaxRetries": 1
+  },
+  "rendering": {
+    "concurrency": "auto",
+    "glBackends": ["angle", "swiftshader", "swangle"],
+    "cleanupTemp": true
+  }
+}
